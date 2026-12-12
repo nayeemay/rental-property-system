@@ -268,47 +268,29 @@ export default function TenantDashboard() {
     setStatusMsg("");
     setErrorMsg("");
 
-    const fallbackBooking = {
-      _id: `visit_${Date.now()}`,
-      propertyId: visitProp._id || visitProp.id,
-      propertyTitle: visitProp.title,
-      city: visitProp.city || "",
-      bookingType: "Visit",
-      preferredDate: visitDate,
-      timeSlot,
-      status: "Scheduled",
-    };
-
     try {
-      let created = fallbackBooking;
-      try {
-        const { data } = await api.post("/visits", {
-          propertyId: visitProp._id || visitProp.id,
-          propertyTitle: visitProp.title,
-          preferredDate: visitDate,
-          timeSlot,
-          tenantId: user?._id || user?.id,
-          tenantName: user?.name || "",
-          tenantEmail: user?.email || "",
-        });
-        const raw = data?.visit || data;
-        if (raw && typeof raw === "object") {
-          created = {
-            ...fallbackBooking,
-            ...raw,
-            _id: raw._id || fallbackBooking._id,
-            propertyTitle:
-              raw.propertyTitle || raw.propertyId?.title || visitProp.title,
-            city: raw.city || raw.propertyId?.city || visitProp.city || "",
-            bookingType: "Visit",
-            preferredDate: raw.preferredDate || visitDate,
-            timeSlot: raw.timeSlot || timeSlot,
-            status: raw.status || "Scheduled",
-          };
-        }
-      } catch {
-        // Keep fallbackBooking if API request fails
-      }
+      const { data } = await api.post("/visits", {
+        propertyId: visitProp._id || visitProp.id,
+        propertyTitle: visitProp.title,
+        preferredDate: visitDate,
+        timeSlot,
+        tenantId: user?._id || user?.id,
+        tenantName: user?.name || "",
+        tenantEmail: user?.email || "",
+      });
+
+      const raw = data?.visit || data;
+      const created = {
+        _id: raw?._id || `visit_${Date.now()}`,
+        propertyId: visitProp._id || visitProp.id,
+        propertyTitle:
+          raw?.propertyTitle || raw?.propertyId?.title || visitProp.title,
+        city: raw?.city || raw?.propertyId?.city || visitProp.city || "",
+        bookingType: "Visit",
+        preferredDate: raw?.preferredDate || visitDate,
+        timeSlot: raw?.timeSlot || timeSlot,
+        status: raw?.status || "Pending",
+      };
 
       persistBookings([created, ...bookings]);
       setVisitProp(null);
@@ -317,7 +299,8 @@ export default function TenantDashboard() {
       );
     } catch (err) {
       setErrorMsg(
-        err.response?.data?.message || "Could not schedule visit."
+        err.response?.data?.message ||
+          "Could not schedule visit. Make sure you are logged in as a Tenant account."
       );
     } finally {
       setVisitLoading(false);
@@ -1005,7 +988,7 @@ export default function TenantDashboard() {
         )}
       </main>
 
-      {/* MY BOOKINGS MODAL (from "My Bookings (n)") */}
+      {/* MY BOOKINGS MODAL */}
       {bookingsOpen && (
         <div
           onClick={() => setBookingsOpen(false)}
@@ -1135,7 +1118,7 @@ export default function TenantDashboard() {
         </div>
       )}
 
-      {/* RENT BILLS MODAL (from "Rent Bills (n)") */}
+      {/* RENT BILLS MODAL */}
       {billsOpen && (
         <div
           onClick={() => setBillsOpen(false)}
@@ -1265,7 +1248,7 @@ export default function TenantDashboard() {
         </div>
       )}
 
-      {/* SINGLE-ROW ALIGNED WISHLIST MODAL */}
+      {/* WISHLIST MODAL */}
       {wishlistOpen && (
         <div
           onClick={() => setWishlistOpen(false)}
@@ -1486,7 +1469,7 @@ export default function TenantDashboard() {
         </div>
       )}
 
-      {/* VISIT ONLY MODAL (from "Book Visit") */}
+      {/* VISIT ONLY MODAL */}
       {visitProp && (
         <div
           onClick={() => setVisitProp(null)}
@@ -1620,7 +1603,7 @@ export default function TenantDashboard() {
         </div>
       )}
 
-      {/* BOOK & PAY MODAL (from "Book Now") */}
+      {/* BOOK & PAY MODAL */}
       {checkoutProp && (
         <div
           onClick={() => setCheckoutProp(null)}
