@@ -161,17 +161,11 @@ export default function OwnerDashboard() {
     }
 
     try {
-      let usersList = [];
-      try {
-        const usersRes = await api.get("/auth/users");
-        usersList = extractList(usersRes.data);
-      } catch {
-        const fallbackRes = await api.get("/users");
-        usersList = extractList(fallbackRes.data);
-      }
+      const usersRes = await api.get("/admin/users");
+      const usersList = extractList(usersRes.data);
       if (usersList.length > 0) setUsersDirectory(usersList);
     } catch {
-      // fallback built from visits/invoices below
+      // If not authorized for /admin/users, managedUsers still builds from visits/invoices
     }
 
     try {
@@ -185,7 +179,7 @@ export default function OwnerDashboard() {
       const payRes = await api.get("/payments");
       setInvoices(extractList(payRes.data));
     } catch {
-      // ignore
+      // ignore if endpoint is restricted by role
     }
 
     try {
