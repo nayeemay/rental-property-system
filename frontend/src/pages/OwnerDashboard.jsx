@@ -133,6 +133,22 @@ export default function OwnerDashboard() {
     if (user?.email && !quickEmail) setQuickEmail(user.email);
   }, [user, quickName, quickEmail]);
 
+  const refreshVisitsAndPayments = useCallback(async () => {
+    try {
+      const visitRes = await api.get("/visits/owner");
+      setVisits(extractList(visitRes.data));
+    } catch {
+      // ignore
+    }
+
+    try {
+      const payRes = await api.get("/payments");
+      setInvoices(extractList(payRes.data));
+    } catch {
+      // ignore if endpoint is restricted by role
+    }
+  }, []);
+
   const loadOwnerWorkspace = useCallback(async () => {
     setLoadingData(true);
     try {
@@ -168,19 +184,7 @@ export default function OwnerDashboard() {
       // If not authorized for /admin/users, managedUsers still builds from visits/invoices
     }
 
-    try {
-      const visitRes = await api.get("/visits/owner");
-      setVisits(extractList(visitRes.data));
-    } catch {
-      // ignore
-    }
-
-    try {
-      const payRes = await api.get("/payments");
-      setInvoices(extractList(payRes.data));
-    } catch {
-      // ignore if endpoint is restricted by role
-    }
+    await refreshVisitsAndPayments();
 
     try {
       const revRes = await api.get("/reviews/owner");
@@ -188,7 +192,7 @@ export default function OwnerDashboard() {
     } catch {
       // ignore
     }
-  }, [user]);
+  }, [user, refreshVisitsAndPayments]);
 
   useEffect(() => {
     loadOwnerWorkspace();
@@ -207,6 +211,11 @@ export default function OwnerDashboard() {
     setActiveNav(navId);
     if (navId === "properties") {
       scrollToSection(livePropertiesRef);
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (navId === "visits" || navId === "billing") {
+        refreshVisitsAndPayments();
+      }
     }
   };
 
@@ -2266,7 +2275,9 @@ export default function OwnerDashboard() {
                       >
                         <div>
                           <div style={{ fontWeight: 700, fontSize: "13px" }}>
-                            {v.propertyId?.title || "Property Visit"}
+                            {v.propertyId?.title ||
+                              v.propertyTitle ||
+                              "Property Visit"}
                           </div>
                           <div
                             style={{
@@ -2392,12 +2403,12 @@ export default function OwnerDashboard() {
                     fontWeight: 800,
                   }}
                 >
-                  Rent Ledger ({invoices.length})
+                  Rent Ledger &amp; User Payments ({invoices.length})
                 </h2>
 
                 {invoices.length === 0 ? (
                   <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
-                    No rent invoices generated yet.
+                    No rent invoices or user payments recorded yet.
                   </p>
                 ) : (
                   <div
@@ -2426,6 +2437,7 @@ export default function OwnerDashboard() {
                         <div>
                           <strong>{inv.month || "Monthly Rent"}</strong> •{" "}
                           {inv.tenantEmail || inv.tenantId?.email || "User"}
+                          {inv.paymentMethod ? ` (${inv.paymentMethod})` : ""}
                         </div>
                         <div style={{ fontWeight: 800 }}>
                           ₹{Number(inv.amount || 0).toLocaleString("en-IN")} •{" "}
