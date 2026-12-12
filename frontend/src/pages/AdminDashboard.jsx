@@ -34,7 +34,7 @@ export default function AdminDashboard() {
 
     try {
       const [propRes, usersRes, visitsRes] = await Promise.allSettled([
-        api.get("/properties/admin"),
+        api.get("/properties/admin/all"),
         api.get("/admin/users"),
         api.get("/visits"),
       ]);
@@ -42,7 +42,9 @@ export default function AdminDashboard() {
       if (propRes.status === "fulfilled") {
         setProperties(toArray(propRes.value.data));
       } else {
-        const fallbackProps = await api.get("/properties").catch(() => null);
+        const fallbackProps = await api
+          .get("/properties", { params: { includePending: "true" } })
+          .catch(() => null);
         if (fallbackProps) setProperties(toArray(fallbackProps.data));
       }
 
@@ -66,7 +68,6 @@ export default function AdminDashboard() {
     loadAdminData();
   }, [loadAdminData]);
 
-  // Ensure activeTab never stays on a removed tab
   useEffect(() => {
     if (activeTab === "payments") {
       setActiveTab("approvals");
@@ -77,7 +78,7 @@ export default function AdminDashboard() {
     (p) =>
       p.approvalStatus === "Pending" ||
       p.status === "Pending" ||
-      p.approvedByAdmin === false
+      (p.approvedByAdmin === false && p.approvalStatus !== "Rejected")
   );
 
   const ownersCount = users.filter(
@@ -89,22 +90,20 @@ export default function AdminDashboard() {
     setStatusMsg("");
     setErrorMsg("");
     try {
-      await api.patch(`/properties/${propId}/approval`, {
-        approvalStatus: nextStatus,
-        approvedByAdmin: nextStatus === "Published",
-      });
+      const endpoint =
+        nextStatus === "Published"
+          ? `/properties/${propId}/approve`
+          : `/properties/${propId}/reject`;
+      const { data } = await api.put(endpoint);
+
       setProperties((prev) =>
-        prev.map((p) =>
-          (p._id || p.id) === propId
-            ? {
-                ...p,
-                approvalStatus: nextStatus,
-                approvedByAdmin: nextStatus === "Published",
-              }
-            : p
-        )
+        prev.map((p) => ((p._id || p.id) === propId ? data : p))
       );
-      setStatusMsg(`Property marked as ${nextStatus}.`);
+      setStatusMsg(
+        nextStatus === "Published"
+          ? "Property approved! The owner can now click 'Publish Live to Users' in their Owner Dashboard."
+          : "Property marked as Rejected."
+      );
     } catch (err) {
       setErrorMsg(
         err.response?.data?.message || "Could not update property approval."

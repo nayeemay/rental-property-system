@@ -7,6 +7,20 @@ const router = express.Router();
 
 const getUserId = (req) => req.user?._id || req.user?.id;
 
+// Admin gets ALL visit requests across the platform
+router.get("/", protect, authorizeRoles("admin"), async (req, res) => {
+  try {
+    const visits = await VisitRequest.find({})
+      .populate("propertyId", "title city locality address rentAmount")
+      .populate("tenantId", "name email phone")
+      .populate("ownerId", "name email phone")
+      .sort({ createdAt: -1 });
+    res.json(visits);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // Tenant creates a visit request
 router.post("/", protect, authorizeRoles("tenant"), async (req, res) => {
   try {
@@ -58,8 +72,9 @@ router.get(["/owner-visits", "/owner"], protect, authorizeRoles("owner"), async 
   }
 });
 
-// Owner approves or rejects a visit request
-router.put("/:id/status", protect, authorizeRoles("owner", "admin"), async (req, res) => {  try {
+// Owner or Admin approves/rejects a visit request
+router.put("/:id/status", protect, authorizeRoles("owner", "admin"), async (req, res) => {
+  try {
     const { status } = req.body;
     const visit = await VisitRequest.findById(req.params.id);
     if (!visit) {
