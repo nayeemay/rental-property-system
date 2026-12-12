@@ -35,7 +35,7 @@ export default function AdminDashboard() {
     try {
       const [propRes, usersRes, visitsRes] = await Promise.allSettled([
         api.get("/properties/admin"),
-        api.get("/users"),
+        api.get("/admin/users"),
         api.get("/visits"),
       ]);
 
@@ -391,7 +391,7 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* Navigation Tabs (Manage Payments removed) */}
+            {/* Navigation Tabs */}
             <nav
               style={{ display: "flex", flexDirection: "column", gap: "6px" }}
             >
