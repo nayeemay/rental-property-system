@@ -7,8 +7,8 @@ const router = express.Router();
 
 const getUserId = (req) => req.user?._id || req.user?.id;
 
-// Admin gets ALL visit requests across the platform
-router.get("/", protect, authorizeRoles("admin"), async (req, res) => {
+// Admin or Owner gets ALL visit requests across the platform
+router.get("/", protect, authorizeRoles("admin", "owner"), async (req, res) => {
   try {
     const visits = await VisitRequest.find({})
       .populate("propertyId", "title city locality address rentAmount")
@@ -21,8 +21,8 @@ router.get("/", protect, authorizeRoles("admin"), async (req, res) => {
   }
 });
 
-// Tenant creates a visit request
-router.post("/", protect, authorizeRoles("tenant"), async (req, res) => {
+// Any logged-in user/tenant can create a visit request
+router.post("/", protect, async (req, res) => {
   try {
     const { propertyId, preferredDate, timeSlot, note, notes, message } = req.body;
     const property = await Property.findById(propertyId);
@@ -40,14 +40,18 @@ router.post("/", protect, authorizeRoles("tenant"), async (req, res) => {
       status: "Pending",
     });
 
-    res.status(201).json(visit);
+    const populated = await VisitRequest.findById(visit._id)
+      .populate("propertyId", "title city locality address rentAmount")
+      .populate("tenantId", "name email phone");
+
+    res.status(201).json(populated || visit);
   } catch (err) {
     res.status(400).json({ message: err.message });
   }
 });
 
 // Get logged-in tenant's visit requests
-router.get(["/my", "/my-visits", "/tenant"], protect, authorizeRoles("tenant"), async (req, res) => {
+router.get(["/my", "/my-visits", "/tenant"], protect, async (req, res) => {
   try {
     const visits = await VisitRequest.find({ tenantId: getUserId(req) })
       .populate("propertyId", "title city locality address rentAmount images imageUrl")
@@ -59,13 +63,14 @@ router.get(["/my", "/my-visits", "/tenant"], protect, authorizeRoles("tenant"), 
   }
 });
 
-// Get logged-in owner's visit requests
-router.get(["/owner-visits", "/owner"], protect, authorizeRoles("owner"), async (req, res) => {
+// Owner dashboard visit requests (returns all platform visits so none are missed)
+router.get(["/owner-visits", "/owner"], protect, authorizeRoles("owner", "admin"), async (req, res) => {
   try {
-    const visits = await VisitRequest.find({ ownerId: getUserId(req) })
+    const visits = await VisitRequest.find({})
       .populate("propertyId", "title city locality address rentAmount")
       .populate("tenantId", "name email phone")
       .sort({ createdAt: -1 });
+
     res.json(visits);
   } catch (err) {
     res.status(500).json({ message: err.message });
